@@ -1,0 +1,152 @@
+* {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    display: grid;
+    grid-template-areas:
+        "header header header"
+        "main main main"
+        "footer footer footer";
+    grid-template-columns: 1fr 1fr 1fr;
+    background-color: #e4e4e4;
+}
+
+header {
+    grid-area: header;
+    width: 100%;
+    height: 8rem;
+}
+
+header section {
+    width: 100%;
+    height: calc(100% - 0.25rem);
+    display: flex;
+    border-bottom: 0.25rem solid;
+    border-image: linear-gradient(to right, #2768ce, #4bc39d) 1;
+    background-color: #e4e4e4;
+}
+
+#divlogo, #divperfil {
+    width: 15%;
+    height: 100%;
+}
+
+#divlogo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#divlogo img {
+    width: 15rem;
+}
+
+#divnav {
+    width: 70%;
+    height: 100%;
+}
+
+main {
+    grid-area: main;
+    width: 100%;
+    height: calc(100vh - 8rem);
+    background-color: red;
+}
+
+#fundo {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-evenly;
+    background-image: linear-gradient(to right, #2768ce, #4bc39d);
+}
+
+#fundo form {
+    width: 35rem;
+    height: 40rem;
+    border: 0.25rem solid #aaaaaa;
+    border-radius: 2.5rem;
+    background-color: #e4e4e4;
+}
+
+#cadtit, #logtit {
+    width: 100%;
+    height: 20%;
+    font-size: 3rem;
+    color: #0f0f0f;
+    font-family: Verdana, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#cadinp, #loginp {
+    width: 100%;
+    height: 60%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+}
+
+#cadinp input, #loginp input{
+    width: 80%;
+    height: 4rem;
+    outline: none;
+    border: 0.25rem solid #aaaaaa;
+    border-radius: 1rem;
+    font-size: 1.5rem;
+    color: #0f0f0f;
+    font-family: Verdana, sans-serif;
+    background-color: #e4e4e4;
+    transition: 0.2s;
+}
+
+input:focus{
+    border: 0.25rem solid #2768ce !important;
+}
+
+#cadbot, #logbot {
+    width: 100%;
+    height: 20%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+}
+
+#cadbot button, #logbot button{
+    width: 50%;
+    height: 6rem;
+    border: none;
+    border-radius: 2rem;
+    font-size: 2rem;
+    color: #e4e4e4;
+    font-family: Verdana, sans-serif;
+    background-color: #2768ce;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover{
+    filter: brightness(90%);
+}
+
+footer {
+    grid-area: footer;
+    width: 100%;
+    height: 15rem;
+}
+
+footer section {
+    width: 100%;
+    height: calc(100% - 0.25rem);
+    display: flex;
+    border-top: 0.25rem solid;
+    border-image: linear-gradient(to right, #2768ce, #4bc39d) 1;
+    background-color: #e4e4e4;
+}
