@@ -382,7 +382,7 @@ function fileAsDataUrl(file) {
 async function onSubmit(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
-  const id = form.id;
+  const id = form.getAttribute('id');
   const values = Object.fromEntries(new FormData(form).entries());
 
   try {
