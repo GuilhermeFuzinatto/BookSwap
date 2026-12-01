@@ -1,54 +1,18 @@
 <!DOCTYPE html>
-<html lang="pt-br">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="index.css">
-        <title>Cadastro - BookSwap</title>
-    </head>
-    <body>
-        <header>
-            <section>
-                <div id="divlogo">
-                    <img src="imagens/logo.png">
-                </div>
-                <div id="divnav"></div>
-                <div id="divperfil"></div>
-            </section>
-        </header>
-        <main>
-            <section id="fundo">
-                <form>
-                    <div id="cadtit">
-                        <p>Cadastro</p>
-                    </div>
-                    <div id="cadinp">
-                        <input type="text" placeholder="e-mail" id="cademail">
-                        <input type="text" placeholder="nome de usuário" id="cadnome">
-                        <input type="password" placeholder="senha" id="cadsenha">
-                    </div>
-                    <div id="cadbot">
-                        <button id="cadconc">Concluir</button>
-                    </div>
-                </form>
-                <form>
-                    <div id="logtit">
-                        <p>Login</p>
-                    </div>
-                    <div id="loginp">
-                        <input type="text" placeholder="e-mail" id="logemail">
-                        <input type="text" placeholder="nome de usuário" id="lognome">
-                        <input type="password" placeholder="senha" id="logsenha">
-                    </div>
-                    <div id="logbot">
-                        <button id="logconc">Concluir</button>
-                    </div>
-                </form>
-            </section>
-        </main>
-        <footer>
-            <section></section>
-        </footer>
-        <script src="cadastro.js"></script>
-    </body>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f8f5">
+  <meta name="description" content="Encontre leitores, anuncie livros e faça novas trocas com o BookSwap.">
+  <title>BookSwap — troque histórias</title>
+  <link rel="icon" href="/assets/logo-bookswap.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app" aria-live="polite">
+    <div class="boot-screen"><div class="loader"></div><span>Preparando sua estante...</span></div>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
 </html>

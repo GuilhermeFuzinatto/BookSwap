@@ -1,0 +1,12 @@
+{
+  "name": "bookswap-json",
+  "version": "1.0.0",
+  "description": "BookSwap - plataforma de troca de livros com Node.js, Express e armazenamento JSON",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.21.2" }
+}
