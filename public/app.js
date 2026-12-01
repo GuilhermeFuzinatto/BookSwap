@@ -139,12 +139,12 @@ function navButton([page, icon, label], active) {
 
 function appShell(page) {
   const items = navItems();
-  const userPhoto = state.user?.photo || '/assets/avatar-default.jpeg';
+  const userPhoto = state.user?.photo || '/assets/avatar-default.svg';
   return `
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="#inicio"><span class="brand-mark"><img src="/assets/logo-bookswap.png" alt=""></span><span class="brand-name">Book<span>Swap</span></span></a>
-        <form class="topbar-search" id="top-search-form"><span>⌕</span><input id="top-search" name="search" type="search" placeholder="Procure por título, autor..." aria-label="Buscar livros"></form>
+        <form class="topbar-search" id="top-search-form"><span>⌕</span><input id="top-search" name="search" type="search" value="${escapeHtml(state.catalogSearch)}" placeholder="Procure por título, autor..." aria-label="Buscar livros"></form>
         <div class="topbar-user">
           <div class="user-name">${escapeHtml(state.user?.name || '')}</div>
           <img class="user-avatar" src="${escapeHtml(userPhoto)}" alt="Sua foto">
@@ -192,7 +192,7 @@ async function renderHome() {
         <h3>${escapeHtml(book.title)}</h3>
         <div class="book-author">${escapeHtml(book.author || 'Autor não informado')}</div>
         <p class="book-description">${escapeHtml(book.description)}</p>
-        <div class="book-card-bottom"><div class="book-owner">${book.owner?.photo ? `<img src="${escapeHtml(book.owner.photo)}" alt="">` : `<img src="/assets/avatar-default.jpeg" alt="">`}<span>${escapeHtml(book.owner?.name || 'Leitor')}</span></div><button class="btn btn-secondary btn-small" type="button" data-action="open-book" data-id="${book.id}">Ver livro</button></div>
+        <div class="book-card-bottom"><div class="book-owner">${book.owner?.photo ? `<img src="${escapeHtml(book.owner.photo)}" alt="">` : `<img src="/assets/avatar-default.svg" alt="">`}<span>${escapeHtml(book.owner?.name || 'Leitor')}</span></div><button class="btn btn-secondary btn-small" type="button" data-action="open-book" data-id="${book.id}">Ver livro</button></div>
       </div>
     </article>`).join('')}</div>` : emptyState('📚', 'Nenhum livro por aqui ainda', state.catalogSearch || state.catalogCondition ? 'Tente mudar os filtros da busca.' : 'Seja a primeira pessoa a anunciar um livro nesta estante.', `<button class="btn btn-primary" type="button" data-action="new-book">Anunciar um livro</button>`);
   return `
@@ -239,9 +239,10 @@ async function renderExchanges() {
   const content = current.length ? `<div class="book-list">${current.map(item => {
     const isOwner = Number(item.ownerId) === Number(state.user.id);
     const person = isOwner ? item.requester : item.owner;
+    const addr = item.status === 'aceita' ? item.meetingAddress : null;
     return `<article class="exchange-card">
       <div class="exchange-visual">${cover(item.requestedBook, 'exchange-cover')}<span style="color:var(--muted)">⇄</span>${cover(item.offeredBook, 'exchange-cover')}</div>
-      <div class="exchange-info"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>${escapeHtml(item.requestedBook?.title || 'Livro indisponível')}</h3><span class="pill ${statusClass(item.status)}">${escapeHtml(statusExchangeLabel(item.status))}</span></div><p>${isOwner ? 'Proposta recebida de' : 'Proposta enviada para'} <strong>${escapeHtml(person?.name || 'Leitor')}</strong></p><p style="margin-top:5px">Oferecido: ${escapeHtml(item.offeredBook?.title || 'Livro indisponível')}</p>${item.message ? `<p style="margin-top:5px">“${escapeHtml(item.message)}”</p>` : ''}</div>
+      <div class="exchange-info"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>${escapeHtml(item.requestedBook?.title || 'Livro indisponível')}</h3><span class="pill ${statusClass(item.status)}">${escapeHtml(statusExchangeLabel(item.status))}</span></div><p>${isOwner ? 'Proposta recebida de' : 'Proposta enviada para'} <strong>${escapeHtml(person?.name || 'Leitor')}</strong></p><p style="margin-top:5px">Oferecido: ${escapeHtml(item.offeredBook?.title || 'Livro indisponível')}</p>${item.message ? `<p style="margin-top:5px">“${escapeHtml(item.message)}”</p>` : ''}${addr ? `<p style="margin-top:5px">Endereço de ${escapeHtml(person?.name || 'Leitor')} para combinar a entrega: ${escapeHtml(addr.street)}, ${escapeHtml(addr.number)} · ${escapeHtml(addr.city)} - ${escapeHtml(addr.state)} · CEP ${escapeHtml(addr.postalCode)}</p>` : ''}</div>
       <div class="exchange-actions">
         ${isOwner && item.status === 'pendente' ? `<button class="btn btn-primary btn-small" type="button" data-action="exchange-status" data-id="${item.id}" data-status="aceita">Aceitar</button><button class="btn btn-danger btn-small" type="button" data-action="exchange-status" data-id="${item.id}" data-status="recusada">Recusar</button>` : ''}
         ${!isOwner && ['pendente','aceita'].includes(item.status) ? `<span class="muted" style="font-size:.82rem">${item.status === 'pendente' ? 'Compartilhe este código se a proposta for aceita:' : 'Envie este código ao dono do livro para concluir a troca:'}</span><span class="exchange-code">${escapeHtml(item.secretCode || '------')}</span>` : ''}
@@ -258,7 +259,7 @@ async function renderProfile() {
   const [myBooks, exchanges] = await Promise.all([API('/api/books?owner=me'), API('/api/exchanges')]);
   const completed = exchanges.filter(item => item.status === 'concluida').length;
   return `${pageHeading('Sua conta', 'Meu perfil', 'Mantenha suas informações atualizadas para facilitar as trocas.')}<section class="panel panel-pad">
-    <div class="profile-head"><img src="${escapeHtml(state.user.photo || '/assets/avatar-default.jpeg')}" alt="Foto de perfil"><div><h2>${escapeHtml(state.user.name)}</h2><p>${escapeHtml(state.user.email)}</p><span class="pill green" style="margin-top:8px">${escapeHtml(state.user.role === 'ADMINISTRADOR' ? 'Administrador' : 'Leitor BookSwap')}</span></div></div>
+    <div class="profile-head"><img src="${escapeHtml(state.user.photo || '/assets/avatar-default.svg')}" alt="Foto de perfil"><div><h2>${escapeHtml(state.user.name)}</h2><p>${escapeHtml(state.user.email)}</p><span class="pill green" style="margin-top:8px">${escapeHtml(state.user.role === 'ADMINISTRADOR' ? 'Administrador' : 'Leitor BookSwap')}</span></div></div>
     <div class="stats-row"><div class="stat-card"><span>Seus anúncios</span><strong>${myBooks.length}</strong></div><div class="stat-card"><span>Trocas concluídas</span><strong>${completed}</strong></div><div class="stat-card"><span>Membro desde</span><strong style="font-size:1.12rem">${formatDate(state.user.createdAt)}</strong></div></div>
     <form id="profile-form" class="form-stack"><div class="section-title"><div><h2>Editar informações</h2><p>Seu e-mail e CPF não são exibidos publicamente.</p></div></div>
       <div class="form-grid"><div class="form-field"><label for="profile-name">Nome completo</label><input id="profile-name" name="name" value="${escapeHtml(state.user.name)}" required maxlength="80"></div><div class="form-field"><label for="profile-phone">Telefone</label><input id="profile-phone" name="phone" value="${escapeHtml(state.user.phone || '')}" inputmode="numeric"></div></div>
@@ -266,12 +267,20 @@ async function renderProfile() {
       <div class="form-field"><label for="profile-photo">Foto de perfil (opcional)</label><input type="file" id="profile-photo" name="photo" accept="image/png,image/jpeg,image/webp"><p class="form-hint">Imagem de até 5 MB.</p></div>
       <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" type="submit">Salvar alterações</button></div>
     </form>
+  </section>
+  <section class="panel panel-pad" style="margin-top:18px">
+    <form id="password-form" class="form-stack"><div class="section-title"><div><h2>Alterar senha</h2><p>Use pelo menos 8 caracteres.</p></div></div>
+      <div class="form-field"><label for="current-password">Senha atual</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required></div>
+      <div class="form-grid"><div class="form-field"><label for="new-password">Nova senha</label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></div><div class="form-field"><label for="confirm-new-password">Confirme a nova senha</label><input id="confirm-new-password" name="confirmNewPassword" type="password" autocomplete="new-password" required></div></div>
+      <div data-feedback aria-live="polite"></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" type="submit">Alterar senha</button></div>
+    </form>
   </section>`;
 }
 
 async function renderAddresses() {
   const addresses = await API('/api/addresses');
-  const cards = addresses.length ? `<div class="book-list">${addresses.map(address => `<article class="address-card"><div class="address-pin">⌖</div><div class="address-card-content"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>${escapeHtml(address.name)}</h3>${address.main ? '<span class="pill green">Principal</span>' : ''}</div><p>${escapeHtml(address.street)}, ${escapeHtml(address.number)}<br>${escapeHtml(address.city)} - ${escapeHtml(address.state)} · CEP ${escapeHtml(address.postalCode)}</p></div><div style="display:flex;gap:7px;flex-wrap:wrap">${!address.main ? `<button class="btn btn-secondary btn-small" type="button" data-action="main-address" data-id="${address.id}">Tornar principal</button>` : ''}<button class="btn btn-danger btn-small" type="button" data-action="delete-address" data-id="${address.id}">Excluir</button></div></article>`).join('')}</div>` : emptyState('📍', 'Nenhum endereço cadastrado', 'Cadastre um endereço para facilitar a organização dos encontros de troca.');
+  const cards = addresses.length ? `<div class="book-list">${addresses.map(address => `<article class="address-card"><div class="address-pin">⌖</div><div class="address-card-content"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>${escapeHtml(address.name)}</h3>${address.main ? '<span class="pill green">Principal</span>' : ''}</div><p>${escapeHtml(address.street)}, ${escapeHtml(address.number)}<br>${escapeHtml(address.city)} - ${escapeHtml(address.state)} · CEP ${escapeHtml(address.postalCode)}</p></div><div style="display:flex;gap:7px;flex-wrap:wrap">${!address.main ? `<button class="btn btn-secondary btn-small" type="button" data-action="main-address" data-id="${address.id}">Tornar principal</button>` : ''}<button class="btn btn-ghost btn-small" type="button" data-action="edit-address" data-id="${address.id}">Editar</button><button class="btn btn-danger btn-small" type="button" data-action="delete-address" data-id="${address.id}">Excluir</button></div></article>`).join('')}</div>` : emptyState('📍', 'Nenhum endereço cadastrado', 'Cadastre um endereço para facilitar a organização dos encontros de troca.');
   return `${pageHeading('Pontos de encontro', 'Meus endereços', 'Gerencie os locais que você usa para combinar a entrega dos livros.')}<div class="panel panel-pad" style="margin-bottom:18px"><div class="section-title"><div><h2>Adicionar endereço</h2><p>Você pode cadastrar mais de um e escolher o principal.</p></div></div><form id="address-form" class="form-stack"><div class="form-grid"><div class="form-field"><label for="address-name">Nome do endereço</label><input id="address-name" name="name" placeholder="Ex.: Minha casa" required></div><div class="form-field"><label for="address-street">Rua / avenida</label><input id="address-street" name="street" required></div><div class="form-field"><label for="address-number">Número</label><input id="address-number" name="number" required></div><div class="form-field"><label for="address-city">Cidade</label><input id="address-city" name="city" required></div><div class="form-field"><label for="address-state">Estado (UF)</label><input id="address-state" name="state" maxlength="2" placeholder="PR" required></div><div class="form-field"><label for="address-postal">CEP</label><input id="address-postal" name="postalCode" inputmode="numeric" placeholder="00000000" required></div></div><label style="display:flex;align-items:center;gap:9px;color:var(--muted);font-size:.88rem"><input type="checkbox" name="main"> Definir como endereço principal</label><div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" type="submit">Salvar endereço</button></div></form></div><section class="panel panel-pad"><div class="section-title"><div><h2>Endereços salvos</h2><p>${addresses.length} ${addresses.length === 1 ? 'endereço cadastrado' : 'endereços cadastrados'}</p></div></div>${cards}</section>`;
 }
 
@@ -336,6 +345,7 @@ function openBookForm(book = null) {
       <div class="form-field"><label for="book-description">Descrição *</label><textarea id="book-description" name="description" maxlength="500" required placeholder="Fale sobre o livro, edição, detalhes ou o que procura em troca...">${escapeHtml(book?.description || '')}</textarea></div>
       <div class="form-field"><label for="book-condition">Estado de conservação *</label><select id="book-condition" name="condition" required><option value="">Selecione</option><option value="bom" ${book?.condition === 'bom' ? 'selected' : ''}>Ótimo estado</option><option value="medio" ${book?.condition === 'medio' ? 'selected' : ''}>Bom estado</option><option value="ruim" ${book?.condition === 'ruim' ? 'selected' : ''}>Precisa de cuidados</option></select></div>
       <div class="form-field"><label for="book-image">Foto da capa (opcional)</label><input id="book-image" name="image" type="file" accept="image/png,image/jpeg,image/webp"><span class="form-hint">PNG, JPG ou WEBP · até 5 MB.${editing ? ' Envie uma nova imagem para substituir a atual.' : ''}</span></div>
+      ${editing && book.image ? `<label style="display:flex;align-items:center;gap:9px;color:var(--muted);font-size:.88rem"><input type="checkbox" name="removeImage"> Remover a capa atual</label>` : ''}
       <div id="book-feedback"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" type="button" data-action="modal-close">Cancelar</button><button class="btn btn-primary" type="submit">${editing ? 'Salvar alterações' : 'Publicar anúncio'}</button></div>
     </form>
@@ -353,11 +363,30 @@ async function openBookDetails(id) {
       ${cover(book, 'modal-book-cover')}
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="pill green">${escapeHtml(labelCondition(book.condition))}</span><span class="pill">Publicado em ${formatDate(book.createdAt)}</span></div>
       <p style="color:#61736a;line-height:1.7">${escapeHtml(book.description)}</p>
-      <div class="profile-head" style="padding:13px;margin:15px 0"><img src="${escapeHtml(book.owner?.photo || '/assets/avatar-default.jpeg')}" alt=""><div><strong>${escapeHtml(book.owner?.name || 'Leitor BookSwap')}</strong><p>Proprietário do livro</p></div></div>
+      <div class="profile-head" style="padding:13px;margin:15px 0"><img src="${escapeHtml(book.owner?.photo || '/assets/avatar-default.svg')}" alt=""><div><strong>${escapeHtml(book.owner?.name || 'Leitor BookSwap')}</strong><p>Proprietário do livro</p></div></div>
       ${data.canRequest ? (canRequest ? `<form id="exchange-form" class="form-stack"><input type="hidden" name="bookId" value="${book.id}"><div class="form-field"><label for="offered-book">Qual livro você oferece em troca?</label><select id="offered-book" name="offeredBookId" required><option value="">Escolha um dos seus livros</option>${ownBooks.map(item => `<option value="${item.id}">${escapeHtml(item.title)}</option>`).join('')}</select></div><div class="form-field"><label for="exchange-message">Mensagem (opcional)</label><textarea id="exchange-message" name="message" maxlength="300" placeholder="Conte por que gostaria de fazer essa troca..."></textarea></div><button class="btn btn-primary btn-wide" type="submit">Enviar proposta de troca</button></form>` : `<div class="form-success">Para solicitar este livro, primeiro anuncie um dos seus livros para oferecer em troca.</div><button class="btn btn-primary btn-wide" type="button" data-action="new-book" style="margin-top:12px">＋ Anunciar um livro</button>`) : `<p class="muted">Este é um dos seus anúncios ou o livro não está disponível para novas propostas.</p>`}
       ${book.owner?.id && Number(book.owner.id) !== Number(state.user.id) ? `<button class="btn btn-ghost btn-wide" type="button" data-action="report-user" data-user-id="${book.owner.id}" data-book-id="${book.id}" style="margin-top:12px">Denunciar anúncio ou usuário</button>` : ''}
     `, true);
   } catch (error) { toast(error.message, 'error'); }
+}
+
+function openAddressForm(address) {
+  modal(`
+    <div class="modal-head"><div><span class="section-kicker">Pontos de encontro</span><h2>Editar endereço</h2><p>Atualize os dados deste endereço.</p></div><button class="icon-btn" type="button" data-action="modal-close" aria-label="Fechar">×</button></div>
+    <form id="address-edit-form" class="form-stack">
+      <input type="hidden" name="addressId" value="${address.id}">
+      <div class="form-grid">
+        <div class="form-field"><label for="edit-address-name">Nome do endereço</label><input id="edit-address-name" name="name" value="${escapeHtml(address.name)}" required></div>
+        <div class="form-field"><label for="edit-address-street">Rua / avenida</label><input id="edit-address-street" name="street" value="${escapeHtml(address.street)}" required></div>
+        <div class="form-field"><label for="edit-address-number">Número</label><input id="edit-address-number" name="number" value="${escapeHtml(address.number)}" required></div>
+        <div class="form-field"><label for="edit-address-city">Cidade</label><input id="edit-address-city" name="city" value="${escapeHtml(address.city)}" required></div>
+        <div class="form-field"><label for="edit-address-state">Estado (UF)</label><input id="edit-address-state" name="state" value="${escapeHtml(address.state)}" maxlength="2" required></div>
+        <div class="form-field"><label for="edit-address-postal">CEP</label><input id="edit-address-postal" name="postalCode" value="${escapeHtml(address.postalCode)}" inputmode="numeric" required></div>
+      </div>
+      <div data-feedback aria-live="polite"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" type="button" data-action="modal-close">Cancelar</button><button class="btn btn-primary" type="submit">Salvar alterações</button></div>
+    </form>
+  `);
 }
 
 function openReportForm(userId, bookId) {
@@ -382,6 +411,10 @@ function fileAsDataUrl(file) {
 async function onSubmit(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement)) return;
+  // Atenção: não use `form.id`. Nos formulários que têm um <input name="id">
+  // (book-form e confirm-form), `form.id` devolve esse input em vez do id do
+  // formulário, nenhum `if` abaixo casa e o navegador faz um envio nativo
+  // (recarrega a página sem salvar nada). getAttribute evita esse problema.
   const id = form.getAttribute('id');
   const values = Object.fromEntries(new FormData(form).entries());
 
@@ -409,7 +442,8 @@ async function onSubmit(event) {
       event.preventDefault();
       const file = form.querySelector('[name="image"]').files[0];
       const imageData = await fileAsDataUrl(file);
-      const payload = { title: values.title, author: values.author, description: values.description, condition: values.condition, imageData };
+      const removeImage = Boolean(form.querySelector('[name="removeImage"]')?.checked);
+      const payload = { title: values.title, author: values.author, description: values.description, condition: values.condition, imageData, removeImage };
       const result = values.id ? await API(`/api/books/${values.id}`, { method: 'PUT', body: payload }) : await API('/api/books', { method: 'POST', body: payload });
       closeModal();
       await render();
@@ -420,6 +454,7 @@ async function onSubmit(event) {
       event.preventDefault();
       const result = await API('/api/exchanges', { method: 'POST', body: { bookId: values.bookId, offeredBookId: values.offeredBookId, message: values.message } });
       closeModal();
+      state.exchangeTab = 'enviadas';
       location.hash = 'trocas';
       await render();
       toast(result.message);
@@ -437,6 +472,23 @@ async function onSubmit(event) {
     if (id === 'address-form') {
       event.preventDefault();
       const result = await API('/api/addresses', { method: 'POST', body: { ...values, main: form.querySelector('[name="main"]').checked } });
+      await render();
+      toast(result.message);
+      return;
+    }
+    if (id === 'password-form') {
+      event.preventDefault();
+      if (values.newPassword !== values.confirmNewPassword) throw new Error('As novas senhas não coincidem.');
+      const result = await API('/api/users/me/password', { method: 'PUT', body: { currentPassword: values.currentPassword, newPassword: values.newPassword } });
+      form.reset();
+      form.querySelector('[data-feedback]').innerHTML = '';
+      toast(result.message);
+      return;
+    }
+    if (id === 'address-edit-form') {
+      event.preventDefault();
+      const result = await API(`/api/addresses/${values.addressId}`, { method: 'PUT', body: { name: values.name, street: values.street, number: values.number, city: values.city, state: values.state, postalCode: values.postalCode } });
+      closeModal();
       await render();
       toast(result.message);
       return;
@@ -467,11 +519,13 @@ async function onSubmit(event) {
       event.preventDefault();
       state.catalogSearch = normalizeSearch(form.querySelector('input').value);
       state.catalogCondition = '';
-      location.hash = 'inicio';
+      // Se já estiver em "Explorar", o hash não muda e a tela não recarregaria sozinha.
+      if (location.hash === '#inicio') await render();
+      else location.hash = 'inicio';
       return;
     }
   } catch (error) {
-    const feedback = form.querySelector('#auth-feedback, #book-feedback');
+    const feedback = form.querySelector('#auth-feedback, #book-feedback, [data-feedback]');
     if (feedback) feedback.innerHTML = `<div class="form-error">${escapeHtml(error.message)}</div>`;
     else toast(error.message, 'error');
   }
@@ -539,6 +593,13 @@ async function onClick(event) {
       const result = await API(`/api/addresses/${id}`, { method: 'DELETE' });
       await render();
       toast(result.message);
+      return;
+    }
+    if (action === 'edit-address') {
+      const addresses = await API('/api/addresses');
+      const address = addresses.find(item => Number(item.id) === Number(id));
+      if (!address) throw new Error('Endereço não encontrado.');
+      openAddressForm(address);
       return;
     }
     if (action === 'main-address') {

@@ -65,8 +65,10 @@ BookSwap-JSON/
 - Upload opcional de capa (PNG, JPG ou WEBP, até 5 MB).
 - Propostas de troca: um usuário escolhe um de seus anúncios para oferecer por outro livro.
 - Aceite/recusa de proposta e código de segurança de seis dígitos: quem enviou a proposta compartilha o código e o dono do anúncio solicitado valida esse código para efetivar a transferência dos dois livros.
-- Perfil do usuário, biografia e foto.
-- Cadastro, edição do endereço principal e exclusão de endereços.
+- Perfil do usuário, biografia, foto e alteração de senha.
+- Cadastro, edição e exclusão de endereços. Quando uma proposta é aceita, cada pessoa passa a ver o endereço principal da outra para combinar a entrega.
+- Propostas ligadas a um livro que foi excluído, pausado ou removido pela administração são canceladas automaticamente.
+- Ao trocar ou remover a capa de um livro, a imagem antiga é apagada de `uploads/`.
 - Denúncias e painel de administração para usuários, anúncios e denúncias.
 
 ## API principal
@@ -78,6 +80,7 @@ BookSwap-JSON/
 | POST | `/api/auth/register` | Cadastro |
 | POST | `/api/auth/login` | Login |
 | POST | `/api/auth/logout` | Logout |
+| PUT | `/api/users/me/password` | Alterar a própria senha |
 | GET | `/api/books` | Catálogo (`search`, `condition`, `owner=me`) |
 | GET | `/api/books/:id` | Detalhes de um anúncio |
 | POST | `/api/books` | Criar anúncio (autenticado) |

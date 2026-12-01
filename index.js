@@ -200,6 +200,36 @@ function getBook(id) {
   return readData('books').find(book => Number(book.id) === Number(id)) || null;
 }
 
+// Cancela as propostas (pendentes ou aceitas) ligadas a um livro que saiu de
+// circulação (excluído, pausado ou removido pela administração) e libera o
+// outro livro da troca caso ele já estivesse reservado. Deve ser chamada DEPOIS
+// de gravar a mudança do próprio livro, porque ela lê e grava os arquivos de novo.
+function cancelExchangesForBook(bookId) {
+  const exchanges = readData('exchanges');
+  const books = readData('books');
+  let exchangesChanged = false;
+  let booksChanged = false;
+  for (const exchange of exchanges) {
+    if (!['pendente', 'aceita'].includes(exchange.status)) continue;
+    const involved = [Number(exchange.bookId), Number(exchange.offeredBookId)];
+    if (!involved.includes(Number(bookId))) continue;
+    if (exchange.status === 'aceita') {
+      for (const book of books) {
+        if (involved.includes(Number(book.id)) && Number(book.id) !== Number(bookId) && book.status === 'reservado') {
+          book.status = 'ativo';
+          book.updatedAt = new Date().toISOString();
+          booksChanged = true;
+        }
+      }
+    }
+    exchange.status = 'cancelada';
+    exchange.updatedAt = new Date().toISOString();
+    exchangesChanged = true;
+  }
+  if (booksChanged) writeData('books', books);
+  if (exchangesChanged) writeData('exchanges', exchanges);
+}
+
 function decorateExchange(exchange, viewerId) {
   const users = readData('users');
   const books = readData('books');
@@ -207,8 +237,18 @@ function decorateExchange(exchange, viewerId) {
   const requester = users.find(user => Number(user.id) === Number(exchange.requesterId));
   const requestedBook = books.find(book => Number(book.id) === Number(exchange.bookId));
   const offeredBook = books.find(book => Number(book.id) === Number(exchange.offeredBookId));
+  // Com a proposta aceita, cada lado vê o endereço principal do outro para
+  // combinar a entrega. Antes disso (ou depois de concluída/cancelada) não.
+  let meetingAddress = null;
+  if (exchange.status === 'aceita') {
+    const otherId = Number(viewerId) === Number(exchange.ownerId) ? exchange.requesterId : exchange.ownerId;
+    const list = readData('addresses').filter(item => Number(item.userId) === Number(otherId));
+    const found = list.find(item => item.main) || list[0];
+    if (found) meetingAddress = { name: found.name, street: found.street, number: found.number, city: found.city, state: found.state, postalCode: found.postalCode };
+  }
   return {
     ...exchange,
+    meetingAddress,
     // O código é mostrado somente para quem enviou a proposta, que deve
     // compartilhá-lo com o dono do anúncio solicitado.
     secretCode: Number(viewerId) === Number(exchange.requesterId) ? exchange.secretCode : null,
@@ -325,9 +365,30 @@ app.put('/api/users/me', requireAuth, (req, res) => {
   users[index].name = name;
   users[index].phone = phone;
   users[index].bio = bio;
-  if (req.body.photoData) users[index].photo = saveImage(req.body.photoData);
+  if (req.body.photoData) {
+    try {
+      const oldPhoto = users[index].photo;
+      users[index].photo = saveImage(req.body.photoData);
+      removeUploadedImage(oldPhoto);
+    } catch (error) {
+      return res.status(400).json({ message: error.message || 'Não foi possível salvar a foto.' });
+    }
+  }
   writeData('users', users);
   res.json({ message: 'Perfil atualizado!', user: publicUser(users[index]) });
+});
+
+app.put('/api/users/me/password', requireAuth, (req, res) => {
+  const currentPassword = String(req.body.currentPassword || '');
+  const newPassword = String(req.body.newPassword || '');
+  if (!checkPassword(currentPassword, req.user.password)) return res.status(400).json({ message: 'A senha atual está incorreta.' });
+  if (newPassword.length < 8) return res.status(400).json({ message: 'A nova senha precisa ter pelo menos 8 caracteres.' });
+  const users = readData('users');
+  const user = users.find(item => Number(item.id) === Number(req.user.id));
+  if (!user) return res.status(404).json({ message: 'Usuário não encontrado.' });
+  user.password = hashPassword(newPassword);
+  writeData('users', users);
+  res.json({ message: 'Senha alterada com sucesso!' });
 });
 
 // -----------------------------------------------------------------------------
@@ -406,10 +467,13 @@ app.put('/api/books/:id', requireAuth, (req, res) => {
     if (!title || !description || !['ruim', 'medio', 'bom'].includes(condition)) {
       return res.status(400).json({ message: 'Confira o título, a descrição e o estado de conservação.' });
     }
+    const oldImage = books[index].image;
     books[index] = { ...books[index], title, author, description, condition, updatedAt: new Date().toISOString() };
-    if (req.body.imageData) books[index].image = saveImage(req.body.imageData);
-    if (req.body.removeImage === true) {
-      removeUploadedImage(books[index].image);
+    if (req.body.imageData) {
+      books[index].image = saveImage(req.body.imageData);
+      removeUploadedImage(oldImage);
+    } else if (req.body.removeImage === true) {
+      removeUploadedImage(oldImage);
       books[index].image = null;
     }
     writeData('books', books);
@@ -424,12 +488,16 @@ app.patch('/api/books/:id/status', requireAuth, (req, res) => {
   const book = books.find(item => Number(item.id) === Number(req.params.id));
   if (!book) return res.status(404).json({ message: 'Anúncio não encontrado.' });
   if (Number(book.ownerId) !== Number(req.user.id) && req.user.role !== 'ADMINISTRADOR') return res.status(403).json({ message: 'Ação não permitida.' });
+  const isAdmin = req.user.role === 'ADMINISTRADOR';
   const status = normalizeText(req.body.status, 20);
-  if (!['ativo', 'inativo', 'banido'].includes(status)) return res.status(400).json({ message: 'Status inválido.' });
+  // Quem não é administrador só pode pausar/reativar; "banido" é decisão da administração.
+  if (!(isAdmin ? ['ativo', 'inativo', 'banido'] : ['ativo', 'inativo']).includes(status)) return res.status(400).json({ message: 'Status inválido.' });
+  if (book.status === 'banido' && !isAdmin) return res.status(403).json({ message: 'Este anúncio foi removido pela administração.' });
   if (book.status === 'reservado' || book.status === 'trocado') return res.status(409).json({ message: 'Este livro já está envolvido em uma troca.' });
   book.status = status;
   book.updatedAt = new Date().toISOString();
   writeData('books', books);
+  if (status !== 'ativo') cancelExchangesForBook(book.id);
   res.json({ message: 'Status do anúncio atualizado.', book });
 });
 
@@ -439,9 +507,11 @@ app.delete('/api/books/:id', requireAuth, (req, res) => {
   if (index < 0) return res.status(404).json({ message: 'Anúncio não encontrado.' });
   if (Number(books[index].ownerId) !== Number(req.user.id) && req.user.role !== 'ADMINISTRADOR') return res.status(403).json({ message: 'Você só pode excluir seus próprios anúncios.' });
   if (books[index].status === 'reservado') return res.status(409).json({ message: 'Não é possível excluir um livro com troca em andamento.' });
+  const removedId = books[index].id;
   removeUploadedImage(books[index].image);
   books.splice(index, 1);
   writeData('books', books);
+  cancelExchangesForBook(removedId);
   res.json({ message: 'Anúncio excluído.' });
 });
 
@@ -679,6 +749,7 @@ app.patch('/api/admin/books/:id/status', requireAdmin, (req, res) => {
   if (!['ativo', 'inativo', 'banido'].includes(status)) return res.status(400).json({ message: 'Status inválido.' });
   book.status = status;
   writeData('books', books);
+  if (status !== 'ativo') cancelExchangesForBook(book.id);
   res.json({ message: 'Anúncio atualizado.' });
 });
 
